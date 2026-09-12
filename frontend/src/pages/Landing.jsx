@@ -34,22 +34,13 @@ export default function Landing() {
 
             <div className="flex flex-wrap gap-3 mb-10">
               <Button
-                data-testid="cta-get-started"
-                size="lg"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full px-6 shadow-lg shadow-emerald-600/25"
-                onClick={() => navigate("/register")}
-              >
-                Get started — free
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-              <Button
                 data-testid="cta-signin"
                 size="lg"
-                variant="outline"
-                className="rounded-full px-6"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full px-6 shadow-lg shadow-emerald-600/25"
                 onClick={() => navigate("/login")}
               >
                 Sign in
+                <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </div>
 
