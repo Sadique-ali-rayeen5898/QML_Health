@@ -1,0 +1,28 @@
+{
+  "summary": "Verified both bug fixes on QuantumPulse Health app (frontend-only). Login as admin works, demo dataset loads 25 rows. New Individual Patient View section renders correctly with all required data-testids. Graphs tab bug is fixed — chart renders on first mount and after tab switching. Chart type toggles (Scatter/Bar/Hist) and axis selects work.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Graphs tab - Scatter chart", "issues": ["X-axis title 'age'/'glucose' overlaps with legend 'Patients' text near the bottom center — minor label collision"]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Nit) Chart legend 'Patients' overlaps with X-axis label at the bottom of the Scatter chart in Graphs tab — consider moving legend down or adjusting XAxis label offset.",
+    "(Nit) Recharts console warnings: 'width(-1) and height(-1) of chart should be greater than 0' fire briefly during initial mount/tab-switch transitions. Charts do render correctly (final bbox 1310x420), but warnings suggest ResponsiveContainer measures container before parent has dimensions. Consider suppressing by conditionally mounting after next tick, though not user-visible."
+  ],
+  "critical_code_review_comments": [
+    "Dashboard renders 2 sets of TabsTrigger (desktop + mobile), which produces duplicate data-testid='tab-graphs', 'tab-predictions', etc. This causes Playwright strict-mode violations and could confuse automation. Recommend using CSS to show/hide a single set OR appending -desktop/-mobile suffixes to the testids.",
+    "Recharts still warns 'width(-1) height(-1)' during tab transitions — the current fix works (chart renders), but the visible={tab==='graphs'} + key remount could be cleaner if ResponsiveContainer is only rendered when the container has real dimensions (e.g., after a ResizeObserver tick)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "100%"},
+  "test_credentials": "admin@quantumpulse.health / Admin123! (from request; login verified working)",
+  "seed_data_creation": "None. Used built-in 'Try demo dataset' (25 patients).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Verified: predictions-table 25 rows; patient-detail-section renders; patient-select has 25 options; selecting P005 sets patient-detail-id='P005'; all 8 metric-* cards present with IN RANGE/OUT OF RANGE labels; 3 radial gauges (64.3% diabetes, 53.9% cardio, 25.1% q-confidence) rendered; per-qubit Q0-Q3 bar chart rendered; patient-tip-0 present; search 'P00' -> 9 options, 'ZZZ' -> 0 options. Graphs default scatter glucose vs diabetes_risk renders SVG w=1310 h=420. Changing X=age, Y=cardio_risk re-renders. Toggle Scatter/Bar/Hist each produces distinct SVG (3/3/1 svgs respectively). After tab switch away and back, chart still renders (svgs=2, bbox 1310x420) — no zero-size regression. Quantum Circuit tab and History tab render correctly. NOTE: duplicate testids (desktop + mobile Tabs) — used :visible in selectors to disambiguate. Correct testid for quantum circuit tab is 'tab-quantum-circuit' (not 'tab-circuit' as in test spec).",
+  "rca of the issue": "Both bugs resolved as intended. Graphs bug (empty chart inside hidden Radix TabsContent) fixed via visible={tab==='graphs'} + ResponsiveContainer key remount + fixed 420px height. Individual Patient View delivered as new PatientDetailSection component with all required elements."
+}
