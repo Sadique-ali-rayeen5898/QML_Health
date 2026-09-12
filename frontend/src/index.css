@@ -4,68 +4,65 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Medical-trust palette — primary teal, sky accent, healthy emerald, warning amber, danger rose */
 :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: 200 30% 98%;
+    --foreground: 200 30% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 200 30% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 158 64% 40%;
+    --popover-foreground: 200 30% 12%;
+    --primary: 187 85% 32%;               /* cyan-700 (medical teal) */
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --secondary: 200 25% 95%;
+    --secondary-foreground: 200 30% 12%;
+    --muted: 200 25% 95%;
+    --muted-foreground: 200 12% 45%;
     --accent: 199 89% 48%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 158 64% 40%;
-    --chart-1: 158 64% 40%;
+    --border: 200 20% 90%;
+    --input: 200 20% 90%;
+    --ring: 187 85% 32%;
+    --chart-1: 187 85% 40%;
     --chart-2: 199 89% 48%;
-    --chart-3: 32 95% 44%;
-    --chart-4: 0 84% 60%;
-    --chart-5: 261 51% 51%;
+    --chart-3: 158 64% 42%;
+    --chart-4: 32 95% 44%;
+    --chart-5: 0 84% 60%;
     --radius: 0.75rem;
 }
 
 .dark {
-    --background: 220 33% 8%;
-    --foreground: 210 40% 98%;
-    --card: 220 26% 13%;
-    --card-foreground: 210 40% 98%;
-    --popover: 220 26% 13%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 158 72% 45%;
-    --primary-foreground: 220 33% 8%;
-    --secondary: 217 25% 18%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 25% 18%;
-    --muted-foreground: 215 20% 65%;
+    --background: 210 40% 6%;
+    --foreground: 200 20% 96%;
+    --card: 210 40% 11%;
+    --card-foreground: 200 20% 96%;
+    --popover: 210 40% 11%;
+    --popover-foreground: 200 20% 96%;
+    --primary: 184 80% 48%;               /* teal-400 for dark mode */
+    --primary-foreground: 210 40% 6%;
+    --secondary: 210 30% 18%;
+    --secondary-foreground: 200 20% 96%;
+    --muted: 210 30% 18%;
+    --muted-foreground: 200 15% 65%;
     --accent: 199 89% 60%;
-    --accent-foreground: 220 33% 8%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217 25% 22%;
-    --input: 217 25% 22%;
-    --ring: 158 72% 45%;
-    --chart-1: 158 72% 45%;
-    --chart-2: 199 89% 60%;
-    --chart-3: 43 96% 56%;
-    --chart-4: 0 72% 60%;
-    --chart-5: 261 61% 65%;
+    --accent-foreground: 210 40% 6%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 200 20% 96%;
+    --border: 210 30% 20%;
+    --input: 210 30% 20%;
+    --ring: 184 80% 48%;
+    --chart-1: 184 80% 55%;
+    --chart-2: 199 89% 65%;
+    --chart-3: 158 72% 50%;
+    --chart-4: 43 96% 60%;
+    --chart-5: 0 72% 62%;
 }
 
 @layer base {
-    * {
-        @apply border-border;
-    }
-    html {
-        scroll-behavior: smooth;
-    }
+    * { @apply border-border; }
+    html { scroll-behavior: smooth; }
     body {
         margin: 0;
         font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -83,26 +80,36 @@
     }
 }
 
-/* ---- Quantum aesthetic ---- */
+/* ---- Medical glass surfaces ---- */
 .glass {
-    background: rgba(255,255,255,0.72);
+    background: rgba(255,255,255,0.78);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(226,232,240,0.6);
+    border: 1px solid rgba(203, 213, 225, 0.5);
 }
 .dark .glass {
-    background: rgba(17,24,39,0.6);
-    border: 1px solid rgba(31,41,55,0.8);
+    background: rgba(15, 23, 36, 0.72);
+    border: 1px solid rgba(31, 45, 61, 0.85);
 }
 
-.quantum-grid {
+.clinical-grid {
     background-image:
-        radial-gradient(circle at 20% 10%, rgba(16,185,129,0.10) 0, transparent 40%),
-        radial-gradient(circle at 80% 60%, rgba(56,189,248,0.10) 0, transparent 40%),
-        linear-gradient(rgba(148,163,184,0.08) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(148,163,184,0.08) 1px, transparent 1px);
-    background-size: auto, auto, 42px 42px, 42px 42px;
+        radial-gradient(circle at 20% 8%, rgba(6, 148, 162, 0.10) 0, transparent 42%),
+        radial-gradient(circle at 82% 58%, rgba(56, 189, 248, 0.09) 0, transparent 44%),
+        linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px);
+    background-size: auto, auto, 44px 44px, 44px 44px;
 }
+
+/* Legacy alias so older refs still work */
+.quantum-grid { @apply clinical-grid; }
+
+/* ECG heartbeat line for hero */
+@keyframes ecg-scan {
+    0% { stroke-dashoffset: 260; }
+    100% { stroke-dashoffset: 0; }
+}
+.ecg-line { stroke-dasharray: 260; animation: ecg-scan 3.5s ease-in-out infinite; }
 
 @keyframes qubit-pulse {
     0%, 100% { transform: scale(1); opacity: 0.9; }
@@ -128,7 +135,6 @@
 }
 .float-slow { animation: float-slow 4s ease-in-out infinite; }
 
-/* Fade / slide entrance */
 @keyframes fade-up {
     from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: translateY(0); }
@@ -140,25 +146,16 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Table row entrance */
 tr.row-in { animation: fade-up 0.4s ease-out both; }
 
-/* Dropzone glow */
 .dropzone-active {
-    box-shadow: 0 0 0 4px rgba(16,185,129,0.18), 0 0 32px rgba(16,185,129,0.35);
+    box-shadow: 0 0 0 4px rgba(14,165,175,0.18), 0 0 32px rgba(14,165,175,0.35);
     border-color: hsl(var(--primary)) !important;
 }
 
-/* Bloch sphere ring */
-.bloch-ring {
-    border: 1px solid currentColor;
-    border-radius: 50%;
-    opacity: 0.35;
-}
+.bloch-ring { border: 1px solid currentColor; border-radius: 50%; opacity: 0.35; }
 
-.tab-underline {
-    position: relative;
-}
+.tab-underline { position: relative; }
 .tab-underline[data-state="active"]::after {
     content: '';
     position: absolute;
@@ -167,3 +164,29 @@ tr.row-in { animation: fade-up 0.4s ease-out both; }
     background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent)));
     border-radius: 2px;
 }
+
+/* Chat message bubble in-animation */
+@keyframes bubble-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.bubble-in { animation: bubble-in 0.25s ease-out both; }
+
+/* Blinking cursor for streaming */
+@keyframes blink-caret {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+}
+.blink-caret { animation: blink-caret 1s steps(1) infinite; }
+
+/* Medical cross badge on hero */
+.med-cross {
+    position: relative;
+    width: 22px; height: 22px;
+    display: inline-block;
+}
+.med-cross::before, .med-cross::after {
+    content: ""; position: absolute; background: currentColor; border-radius: 2px;
+}
+.med-cross::before { top: 0; left: 9px; width: 4px; height: 22px; }
+.med-cross::after  { top: 9px; left: 0; width: 22px; height: 4px; }

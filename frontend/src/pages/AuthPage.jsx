@@ -5,7 +5,7 @@ import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Atom, Loader2 } from "lucide-react";
+import { HeartPulse, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 export default function AuthPage({ mode }) {
@@ -30,17 +30,17 @@ export default function AuthPage({ mode }) {
   };
 
   return (
-    <div className="min-h-screen quantum-grid">
+    <div className="min-h-screen clinical-grid">
       <Header />
       <div className="max-w-md mx-auto pt-32 px-6">
         <div className="glass rounded-3xl p-8 fade-up">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-11 h-11 rounded-lg bg-gradient-to-br from-emerald-500 to-sky-500 flex items-center justify-center">
-              <Atom className="w-6 h-6 text-white" />
+            <div className="w-11 h-11 rounded-lg bg-gradient-to-br from-cyan-600 to-sky-600 flex items-center justify-center">
+              <HeartPulse className="w-6 h-6 text-white" />
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">{isLogin ? "Welcome back" : "Create your account"}</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{isLogin ? "Sign in to run quantum predictions." : "Start predicting health risk in seconds."}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{isLogin ? "Sign in to review your health reports." : "Start screening reports in seconds."}</p>
             </div>
           </div>
 
@@ -81,7 +81,7 @@ export default function AuthPage({ mode }) {
             <Button
               data-testid="auth-submit-btn"
               type="submit" disabled={busy}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg h-11"
+              className="w-full bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg h-11"
             >
               {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {isLogin ? "Sign in" : "Create account"}
@@ -90,9 +90,9 @@ export default function AuthPage({ mode }) {
 
           <div className="mt-6 text-sm text-center text-slate-600 dark:text-slate-400">
             {isLogin ? (
-              <>New here? <Link data-testid="auth-switch-link" to="/register" className="text-emerald-600 dark:text-emerald-400 font-semibold">Create an account</Link></>
+              <>New here? <Link data-testid="auth-switch-link" to="/register" className="text-cyan-700 dark:text-cyan-300 font-semibold">Create an account</Link></>
             ) : (
-              <>Already have one? <Link data-testid="auth-switch-link" to="/login" className="text-emerald-600 dark:text-emerald-400 font-semibold">Sign in</Link></>
+              <>Already have one? <Link data-testid="auth-switch-link" to="/login" className="text-cyan-700 dark:text-cyan-300 font-semibold">Sign in</Link></>
             )}
           </div>
         </div>

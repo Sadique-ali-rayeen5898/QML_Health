@@ -22,8 +22,10 @@ import pandas as pd
 from bson import ObjectId
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, EmailStr, Field
+from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
 
 # ---- Setup ----------------------------------------------------------------
 logging.basicConfig(level=logging.INFO)
@@ -494,6 +496,106 @@ async def sample_csv_info():
         "ranges": FEATURE_RANGES,
         "qubit_mapping": FEATURE_MAP,
     }
+
+# ---- Health Chatbot (Claude Sonnet 4.6 via Emergent Universal Key) --------
+EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
+
+SYSTEM_BASE = (
+    "You are Dr. Pulse, an approachable clinical AI assistant embedded in the QuantumPulse Health app. "
+    "Your job is to help general-public users read their prediction report — a CSV of patients scored for "
+    "diabetes and cardiovascular risk by a simulated 4-qubit variational quantum classifier. "
+    "Be warm, plain-spoken, and evidence-informed. Explain medical terms simply (e.g. 'BMI over 30 means obese, "
+    "which raises diabetes risk'). Reference specific patients by ID when the user asks. Use short paragraphs, "
+    "bullet lists when helpful, and end long answers with a one-line reminder that this app is educational and "
+    "not a medical device. Never invent data that isn't in the provided report. If asked something outside health, "
+    "steer the user back gently."
+)
+
+class ChatMessage(BaseModel):
+    role: str  # 'user' | 'assistant'
+    content: str
+
+class ChatIn(BaseModel):
+    messages: List[ChatMessage] = Field(default_factory=list)
+    session_id: Optional[str] = None
+    report: Optional[Dict[str, Any]] = None  # {summary, rows[], filename}
+
+def _build_report_context(report: Optional[Dict[str, Any]]) -> str:
+    if not report or not report.get("rows"):
+        return "\n\nNo prediction report is loaded yet. If the user asks about their data, kindly ask them to first upload a CSV or click 'Try demo dataset' on the Predictions tab."
+    rows = report["rows"][:50]  # cap tokens
+    summ = report.get("summary", {})
+    lines = [
+        f"\n\nA prediction report is loaded (file: {report.get('filename', 'unknown')}).",
+        f"Summary: {summ}",
+        "First up to 50 patient rows (JSON, one per line):",
+    ]
+    for r in rows:
+        slim = {
+            "id": r.get("patient_id"),
+            "age": r.get("age"),
+            "glucose": r.get("glucose"),
+            "bp": r.get("blood_pressure"),
+            "bmi": r.get("bmi"),
+            "chol": r.get("cholesterol"),
+            "insulin": r.get("insulin"),
+            "hr": r.get("heart_rate"),
+            "smoke": r.get("smoke"),
+            "diabetes_risk_pct": r.get("diabetes_risk"),
+            "cardio_risk_pct": r.get("cardio_risk"),
+            "confidence_pct": r.get("quantum_confidence"),
+            "d_level": r.get("diabetes_level"),
+            "c_level": r.get("cardio_level"),
+        }
+        lines.append(str(slim))
+    return "\n".join(lines)
+
+def _build_history_prefix(messages: List[ChatMessage]) -> str:
+    if len(messages) <= 1:
+        return ""
+    prior = messages[:-1]
+    out = ["\n\nPrior conversation (for continuity — do not repeat verbatim):"]
+    for m in prior[-10:]:
+        role = "User" if m.role == "user" else "You (Dr. Pulse)"
+        out.append(f"{role}: {m.content}")
+    return "\n".join(out)
+
+@api.post("/chat/stream")
+async def chat_stream(body: ChatIn, user: dict = Depends(get_current_user)):
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+    if not body.messages or body.messages[-1].role != "user":
+        raise HTTPException(status_code=400, detail="Last message must be from user")
+
+    system = SYSTEM_BASE + _build_report_context(body.report) + _build_history_prefix(body.messages)
+    session_id = f"user-{user['_id']}-{body.session_id or 'default'}"
+    last = body.messages[-1].content
+
+    chat = LlmChat(
+        api_key=EMERGENT_LLM_KEY,
+        session_id=session_id,
+        system_message=system,
+    ).with_model("anthropic", "claude-sonnet-4-6")
+
+    async def gen():
+        try:
+            async for ev in chat.stream_message(UserMessage(text=last)):
+                if isinstance(ev, TextDelta):
+                    # SSE line — replace newlines with a token to preserve them on the wire
+                    chunk = ev.content.replace("\n", "\u2028")
+                    yield f"data: {chunk}\n\n"
+                elif isinstance(ev, StreamDone):
+                    break
+            yield "data: [DONE]\n\n"
+        except Exception as e:
+            logger.exception("chat stream error")
+            yield f"event: error\ndata: {str(e)[:200]}\n\n"
+
+    return StreamingResponse(
+        gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
+    )
 
 # ---- Startup --------------------------------------------------------------
 async def seed_admin():

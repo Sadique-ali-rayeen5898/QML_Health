@@ -1,0 +1,33 @@
+{
+  "summary": "Tested new Dr. Pulse chatbot (Claude Sonnet 4.6 via Emergent Universal LLM Key) end-to-end plus medical UI shift. Backend /api/chat/stream returns proper SSE with progressive chunks and [DONE] terminator; auth (401) and validation (400) enforced; report context correctly cited (top cardio patient id echoed). Frontend chatbot slide-in works, streams with blinking caret, suggestion pills, Enter/send/reset, and picks up prediction report context (returned exact avg 65.51%). Regression on tabs (Predictions/Graphs/Quantum Circuit/History) still fine. Medical teal palette applied on Landing + Header (CLINICAL AI · 4-QUBIT VQC label, stethoscope icon).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Chatbot panel header", "issues": ["Sub-label in code reads 'Online · Claude Sonnet 4.6' (not 'Dr. Pulse · Claude Sonnet 4.6' as spec suggests). Cosmetic only; the model name Claude Sonnet 4.6 is present."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_chat_stream.py",
+    "/app/test_reports/pytest/chat_stream.xml"
+  ],
+  "action_items": [
+    "(Nit) If exact spec wording is required, change ChatBot header sub-line to 'Dr. Pulse · Claude Sonnet 4.6' (currently 'Online · Claude Sonnet 4.6'). Not functional."
+  ],
+  "critical_code_review_comments": [
+    "server.py chat_stream: 500 raised when EMERGENT_LLM_KEY missing — good, but consider logging once at startup so misconfig is caught earlier.",
+    "SSE chunk encoding replaces \\n with U+2028 to survive line-based SSE; frontend correctly maps it back. This is a nice, robust workaround.",
+    "chat_stream session_id derived from user['_id'] + provided session_id — good for isolation; but user['_id'] was already stringified by get_current_user (line 95), so this is fine.",
+    "Report context sent from client includes full rows[] (25 patients here); backend caps at 50. For very large CSVs the client will POST large bodies — consider server-side trimming or client-side slicing to keep payload predictable.",
+    "Duplicate data-testid nodes for desktop+mobile tabs still present (called out in iteration_2). Not blocking chat tests."
+  ],
+  "updated_files": ["/app/backend/tests/test_chat_stream.py"],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "100% (all specified flows verified)"},
+  "test_credentials": "admin@quantumpulse.health / Admin123! — verified working",
+  "seed_data_creation": "None. Used /api/predict/sample (25 rows).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend: 4 pytest tests in /app/backend/tests/test_chat_stream.py cover auth 401, empty msgs 400, streaming BMI (asserts >=3 chunks and [DONE]), and report-context patient-id echo. Frontend Playwright verified: chatbot-open-btn, chatbot-panel opens, 4 suggestion pills, streaming with .blink-caret while streaming (verified count=1 mid-stream, 0 when done), chat-msg-user-1 & chat-msg-assistant-2 render, reset clears to 'Fresh start!' welcome, Enter key sends, chat-send-btn works, with-report reply returned exact avg 65.51% matching summary. Login route is /login (not /auth). All tab regressions clicked OK. Header sub-label of chat panel says 'Online · Claude Sonnet 4.6' not 'Dr. Pulse · Claude Sonnet 4.6' (cosmetic).",
+  "rca of the issue": "N/A — no bugs found."
+}

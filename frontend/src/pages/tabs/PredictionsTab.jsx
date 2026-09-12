@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { UploadCloud, FileText, Sparkles, Loader2, Users, Activity, HeartPulse, Zap } from "lucide-react";
+import { UploadCloud, FileText, Sparkles, Loader2, Users, Activity, HeartPulse, ClipboardCheck, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 
 function levelBadge(level) {
@@ -15,12 +15,13 @@ function levelBadge(level) {
   return <Badge variant="outline" className={`${cls} font-semibold`}>{level}</Badge>;
 }
 
-function MetricCard({ icon: Icon, label, value, tone = "emerald", suffix }) {
+function MetricCard({ icon: Icon, label, value, tone = "cyan", suffix }) {
   const toneMap = {
-    emerald: "from-emerald-500/20 to-emerald-500/5 text-emerald-600 dark:text-emerald-400",
+    cyan:    "from-cyan-500/20 to-cyan-500/5 text-cyan-700 dark:text-cyan-300",
     sky:     "from-sky-500/20 to-sky-500/5 text-sky-600 dark:text-sky-400",
     rose:    "from-rose-500/20 to-rose-500/5 text-rose-600 dark:text-rose-400",
     amber:   "from-amber-500/20 to-amber-500/5 text-amber-600 dark:text-amber-400",
+    emerald: "from-emerald-500/20 to-emerald-500/5 text-emerald-600 dark:text-emerald-400",
   };
   return (
     <div className="glass rounded-2xl p-5 relative overflow-hidden">
@@ -88,7 +89,7 @@ export default function PredictionsTab({ result, setResult }) {
           e.preventDefault(); setDragActive(false);
           handleFile(e.dataTransfer.files?.[0]);
         }}
-        className={`glass rounded-2xl border-2 border-dashed p-10 text-center cursor-pointer transition-colors ${dragActive ? "dropzone-active" : "border-slate-300 dark:border-slate-700 hover:border-emerald-500"}`}
+        className={`glass rounded-2xl border-2 border-dashed p-10 text-center cursor-pointer transition-colors ${dragActive ? "dropzone-active" : "border-slate-300 dark:border-slate-700 hover:border-cyan-500"}`}
         onClick={() => inputRef.current?.click()}
       >
         <input
@@ -96,10 +97,10 @@ export default function PredictionsTab({ result, setResult }) {
           data-testid="csv-file-input"
           onChange={(e) => handleFile(e.target.files?.[0])}
         />
-        <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/10 flex items-center justify-center mb-4">
-          <UploadCloud className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
+        <div className="mx-auto w-14 h-14 rounded-2xl bg-cyan-500/10 flex items-center justify-center mb-4">
+          <UploadCloud className="w-7 h-7 text-cyan-700 dark:text-cyan-300" />
         </div>
-        <h3 className="text-xl font-bold mb-1">Drop your health CSV here</h3>
+        <h3 className="text-xl font-bold mb-1">Drop your patient CSV here</h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
           Expected columns: <span className="mono">age, glucose, blood_pressure, bmi, cholesterol, insulin, heart_rate, smoke</span>
         </p>
@@ -113,7 +114,7 @@ export default function PredictionsTab({ result, setResult }) {
           </Button>
           <Button
             data-testid="sample-data-btn"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="bg-cyan-700 hover:bg-cyan-800 text-white"
             onClick={(e) => { e.stopPropagation(); loadSample(); }}
             disabled={uploading}
           >
@@ -124,18 +125,19 @@ export default function PredictionsTab({ result, setResult }) {
       </Card>
 
       {!result && (
-        <div className="text-center text-sm text-slate-500 dark:text-slate-400 py-10">
-          Upload a CSV or load the demo to see per-row quantum predictions.
+        <div className="text-center text-sm text-slate-500 dark:text-slate-400 py-10 flex flex-col items-center gap-2">
+          <Stethoscope className="w-6 h-6 text-cyan-600/60" />
+          Upload a patient CSV or load the demo to see per-row risk screening.
         </div>
       )}
 
       {result && (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <MetricCard icon={Users} label="Patients scanned" value={result.summary.total_patients} tone="sky" />
+            <MetricCard icon={Users} label="Patients scanned" value={result.summary.total_patients} tone="cyan" />
             <MetricCard icon={Activity} label="High diabetes risk" value={result.summary.high_diabetes_risk} tone="amber" />
             <MetricCard icon={HeartPulse} label="High cardio risk" value={result.summary.high_cardio_risk} tone="rose" />
-            <MetricCard icon={Zap} label="Avg quantum confidence" value={result.summary.avg_quantum_confidence} suffix="%" tone="emerald" />
+            <MetricCard icon={ClipboardCheck} label="Avg quantum confidence" value={result.summary.avg_quantum_confidence} suffix="%" tone="emerald" />
           </div>
 
           <Card className="glass rounded-2xl overflow-hidden">
