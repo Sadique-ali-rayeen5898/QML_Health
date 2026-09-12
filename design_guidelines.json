@@ -1,0 +1,151 @@
+{
+  "project_name": "QuantumPulse Health - 4-Qubit VQC Health Risk Platform",
+  "app_type": "hybrid_fullstack",
+  "theme": "warm_bio_quantum_precision",
+  "target_audience": "general_public_and_health_researchers",
+  "archetype": "Organic & Earthy mixed with Quantum Precision",
+  "instructions_to_main_agent": [
+    "Use JavaScript / JSX files (.js and .jsx) in /app/frontend/src/ - DO NOT create TypeScript (.tsx) files as project configuration uses standard JS.",
+    "Implement full end-to-end functionality for 4-qubit simulated Variational Quantum Classifier (VQC) health risk prediction (Diabetes and Cardiovascular disease).",
+    "Provide a pre-loaded sample CSV button ('Try Sample Health CSV') so general public users can immediately test predictions without uploading their own file.",
+    "Support dragging & dropping custom CSV files containing age, glucose, blood_pressure, cholesterol, bmi, insulin, heart_rate, smoke, etc.",
+    "Render 4 tabs in the main app layout: 1) Predictions & Upload, 2) Data Analytics & Interactive Graphs, 3) 4-Qubit Quantum Circuit Mapper, 4) History & Export.",
+    "Ensure both Light Mode and Dark Mode are visually polished with a theme toggle in header. Avoid dark purple gradients or #7351B7 / #1B93A4.",
+    "Include mandatory data-testid attributes on all key interactive elements (buttons, dropzone, tabs, dropdowns, table cells, chart controls).",
+    "Integrate sonner toast notifications for CSV upload success, quantum state simulation completed, and data export events."
+  ],
+  "typography": {
+    "font_family_heading": "'Outfit', 'Cabinet Grotesk', sans-serif",
+    "font_family_body": "'Plus Jakarta Sans', 'DM Sans', sans-serif",
+    "font_family_mono": "'JetBrains Mono', 'Fira Code', monospace",
+    "hierarchy": {
+      "h1_hero": "text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight",
+      "h2_section": "text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight",
+      "h3_subsection": "text-xl sm:text-2xl font-semibold",
+      "h4_card": "text-lg sm:text-xl font-medium",
+      "body_text": "text-base leading-relaxed text-slate-600 dark:text-slate-300",
+      "caption_label": "text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400"
+    }
+  },
+  "colors": {
+    "light_mode": {
+      "background": "#F8FAFC",
+      "surface": "#FFFFFF",
+      "surface_border": "#E2E8F0",
+      "text_primary": "#0F172A",
+      "text_secondary": "#475569",
+      "primary_accent": "#059669",
+      "primary_accent_hover": "#047857",
+      "quantum_cyan": "#0284C7",
+      "cardio_warning_amber": "#D97706",
+      "cardio_danger_red": "#DC2626"
+    },
+    "dark_mode": {
+      "background": "#0B0F17",
+      "surface": "#111827",
+      "surface_border": "#1F2937",
+      "text_primary": "#F9FAFB",
+      "text_secondary": "#9CA3AF",
+      "primary_accent": "#10B981",
+      "primary_accent_hover": "#34D399",
+      "quantum_cyan": "#38BDF8",
+      "cardio_warning_amber": "#F59E0B",
+      "cardio_danger_red": "#EF4444"
+    },
+    "forbidden_colors": [
+      "#7351B7",
+      "#1B93A4",
+      "generic full-screen purple gradients"
+    ]
+  },
+  "layouts_and_tabs": {
+    "header": {
+      "style": "Glassmorphism header fixed top-0 z-50 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800",
+      "elements": [
+        "Brand Logo (QuantumPulse Health)",
+        "Tab Navigation (Predictions, Graphs, 4-Qubit Circuit, Upload History)",
+        "Dark/Light Theme Switcher",
+        "User Auth Modal/Button (Login/Signup with simulated session history)"
+      ]
+    },
+    "tab_1_predictions_and_upload": {
+      "description": "Drag-and-drop CSV parser with sample data loader, risk distribution summary cards, and interactive predictions table.",
+      "components": [
+        "Hero Intro Banner explaining 4-Qubit Variational Classifier",
+        "CSV Drag & Drop Upload Zone (data-testid='csv-upload-dropzone')",
+        "Sample Dataset Loader Button ('Load Demo Health Data')",
+        "Key Metrics Bento Grid (Total Patients, High Diabetes Risk, High Cardio Risk, Avg Quantum Fidelity)",
+        "Per-Row Predictions Table with columns: Patient ID, Age, Glucose, BP, BMI, Diabetes Risk %, Cardio Risk %, Quantum Confidence, Risk Level Badge, Action (View Details Modal)"
+      ]
+    },
+    "tab_2_interactive_graphs": {
+      "description": "Dynamic data visualization studio allowing users to map X and Y variables from uploaded CSV.",
+      "components": [
+        "Controls Bar: X-Axis Selector, Y-Axis Selector, Chart Type Switcher (Scatter, Bar, Histogram, Bubble)",
+        "Recharts Main Canvas with Tooltips, Legend, and Responsive Container",
+        "Correlation Insights Box (e.g., Glucose vs. Diabetes Risk %, Age vs. Cardiovascular Risk %)"
+      ]
+    },
+    "tab_3_quantum_circuit": {
+      "description": "Interactive visual mapper for the simulated 4-Qubit Variational Quantum Classifier (VQC).",
+      "components": [
+        "4-Qubit Wires Diagram (Q0: Age/BMI, Q1: Glucose/Insulin, Q2: BP/Cholesterol, Q3: Smoker/Physical Activity)",
+        "Parametric Gates Visualizer (Hadamard H, RX(θ), RY(θ), RZ(θ), CNOT Entanglers)",
+        "Animated 3D/SVG Bloch Spheres for Q0, Q1, Q2, Q3 showing quantum state vector rotations",
+        "Quantum State Vector Readout Panel (|Ψ⟩ probability amplitudes and entanglement entropy metric)",
+        "Qubit Mapping Inspector: Change rotational angles θ0..θ7 and observe prediction shift live!"
+      ]
+    },
+    "tab_4_history_and_reports": {
+      "description": "Upload history and printable risk summary report export.",
+      "components": [
+        "User Upload History List with timestamps and file metadata",
+        "Export Options (Download JSON, Export CSV Results, Print Quantum Health Report)",
+        "Personalized Risk Prevention Guidelines based on aggregate dataset stats"
+      ]
+    }
+  },
+  "motion_and_interactions": {
+    "page_transitions": "Framer Motion AnimatePresence with opacity fade and 10px Y-slide",
+    "qubit_pulse": "CSS pulse wave animation on active quantum gates and Bloch sphere vectors",
+    "table_rows": "Staggered fade-in (50ms offset per row)",
+    "drag_drop": "Active border glow and subtle scale up on drag dragOver"
+  },
+  "testing_attributes": {
+    "rule": "All interactive elements MUST include data-testid attributes",
+    "mandatory_ids": [
+      "header-logo",
+      "theme-toggle-btn",
+      "tab-predictions",
+      "tab-graphs",
+      "tab-quantum-circuit",
+      "tab-history",
+      "csv-upload-dropzone",
+      "sample-data-btn",
+      "predictions-table",
+      "graph-x-select",
+      "graph-y-select",
+      "chart-type-toggle",
+      "quantum-qubit-0-wire",
+      "bloch-sphere-q0",
+      "export-results-btn",
+      "login-trigger-btn"
+    ]
+  },
+  "image_urls": {
+    "hero_health_doctor": "https://images.unsplash.com/photo-1758691462123-8a17ae95d203?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzZ8MHwxfHNlYXJjaHwyfHxoZWFsdGh5JTIwbGlmZXN0eWxlJTIwcHJldmVudGl2ZSUyMG1lZGljYWwlMjBjYXJlJTIwd2VsbG5lc3MlMjBjaGVja3VwfGVufDB8fHx8MTc4OTIyNTgxN3ww&ixlib=rb-4.1.0&q=85",
+    "quantum_math_background": "https://images.unsplash.com/photo-1782915892765-a7a3f11441ba?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHwyfHxxdWFudHVtJTIwdGVjaG5vbG9neSUyMGFic3RyYWN0JTIwaGVhbHRoJTIwZGF0YSUyMHZpc3VhbGl6YXRpb258ZW58MHx8fHwxNzg5MjI1ODI0fDA&ixlib=rb-4.1.0&q=85",
+    "quantum_equations": "https://images.unsplash.com/photo-1782915892406-287b793e42a7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHw0fHxxdWFudHVtJTIwdGVjaG5vbG9neSUyMGFic3RyYWN0JTIwaGVhbHRoJTIwZGF0YSUyMHZpc3VhbGl6YXRpb258ZW58MHx8fHwxNzg5MjI1ODI0fDA&ixlib=rb-4.1.0&q=85"
+  },
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients.",
+    "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur).",
+    "You MUST NOT apply universal transition (e.g. transition: all). Exclude transforms from universal transitions.",
+    "You MUST NOT center align the app container (.App { text-align: center; }).",
+    "Every interaction needs micro-animations - hover states, transitions, entrance animations.",
+    "Use 2-3x more spacing than feels comfortable. Cramped designs look cheap.",
+    "All interactive elements MUST include data-testid attribute in kebab-case."
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "summary": "First-finish smoke test on QuantumPulse Health (4-qubit VQC). All backend auth, prediction, quantum simulate, and history endpoints verified via public URL with real cookie-based auth. Frontend landing → login → dashboard flow verified end-to-end: demo dataset renders predictions-table, Graphs tab has X/Y/chart-type controls, Quantum Circuit tab renders all 4 bloch spheres and 8 theta sliders, History tab lists runs with View/CSV/JSON/Delete, theme toggle works.",
+  "tested_scope": ["backend", "frontend", "auth", "integration"],
+  "passed": [
+    "POST /api/auth/login admin → 200 with access_token, id, role=admin",
+    "POST /api/auth/register new email → 200 with user+token",
+    "GET /api/auth/me with cookie → 200; without cookie → 401",
+    "POST /api/predict/sample → 200, 25 rows, summary has total_patients/high_diabetes_risk/high_cardio_risk/avg_diabetes_risk/avg_cardio_risk/avg_quantum_confidence; rows contain diabetes_risk, cardio_risk, quantum_confidence, diabetes_level, cardio_level, qubit_probs (len 4)",
+    "POST /api/predict/csv with multipart CSV (age,glucose,bp,bmi,cholesterol,insulin,heart_rate,smoke) → 200 with 3 rows + summary",
+    "POST /api/quantum/simulate with thetas[8] → 200, qubit_probs len 4, state_probs len 16, entanglement_entropy numeric",
+    "GET /api/history → 200 list of 5 items with id/filename/created_at/summary",
+    "GET /api/history/{id} → 200 with full rows",
+    "DELETE /api/history/{id} → 200 {deleted:1}",
+    "Landing page loads with header-logo and cta-get-started",
+    "Login redirects to /app (protected route)",
+    "Predictions tab: sample-data-btn triggers predictions-table render",
+    "Graphs tab: graph-x-select, graph-y-select, chart-type-toggle all present",
+    "Quantum Circuit tab: bloch-sphere-q0..q3 rendered; theta-slider-0..7 all present",
+    "History tab: shows demo runs with View/CSV/JSON/delete buttons",
+    "theme-toggle-btn present and toggles"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": [
+    "Recharts console warning 'width(-1)/height(-1)' appears briefly when Graphs tab first mounts before container measures — cosmetic, chart renders correctly on interaction. Not a blocker.",
+    "Test credentials file present at /app/memory/test_credentials.md and matches backend .env admin."
+  ]
+}
