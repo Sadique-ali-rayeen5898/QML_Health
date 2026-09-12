@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { API_BASE } from "@/lib/api";
+import { API_BASE, api, formatApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Stethoscope, Send, Sparkles, MessageCircle, Trash2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Stethoscope, Send, Sparkles, MessageCircle, Trash2, Mic, Square, Volume2, VolumeX, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 const SUGGESTIONS = [
   "Which patient has the highest cardio risk?",
@@ -12,7 +14,6 @@ const SUGGESTIONS = [
 ];
 
 function fmt(text) {
-  // Very small markdown-lite: **bold**, `code`, and preserve line breaks (\u2028 from server)
   const withBreaks = text.replace(/\u2028/g, "\n");
   const parts = withBreaks.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
   return parts.map((p, i) => {
@@ -27,16 +28,68 @@ function fmt(text) {
 export default function ChatBot({ report }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([
-    { role: "assistant", content: "Hi, I'm **Dr. Pulse** — I can explain your prediction report, break down what each number means, and answer general health questions. What would you like to know?" },
+    { role: "assistant", content: "Hi, I'm **Dr. Pulse** — I can explain your prediction report, break down what each number means, and answer general health questions. Tap the mic to talk to me, or type below." },
   ]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const [voiceReply, setVoiceReply] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const scrollRef = useRef(null);
   const abortRef = useRef(null);
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
+  const audioRef = useRef(null);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, streaming]);
+
+  useEffect(() => {
+    // Stop any playing audio on close
+    if (!open && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+      setSpeaking(false);
+    }
+  }, [open]);
+
+  const playAudio = async (text) => {
+    try {
+      // Stop any prior playback
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setSpeaking(true);
+      const res = await fetch(`${API_BASE}/voice/speak`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, voice: "coral" }),
+      });
+      if (!res.ok) throw new Error(`TTS ${res.status}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => { setSpeaking(false); URL.revokeObjectURL(url); };
+      audio.onerror = () => { setSpeaking(false); URL.revokeObjectURL(url); };
+      await audio.play();
+    } catch (e) {
+      setSpeaking(false);
+      toast.error("Could not play the reply");
+    }
+  };
+
+  const stopSpeaking = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setSpeaking(false);
+  };
 
   const send = async (textOverride) => {
     const text = (textOverride ?? input).trim();
@@ -48,6 +101,8 @@ export default function ChatBot({ report }) {
 
     const controller = new AbortController();
     abortRef.current = controller;
+
+    let finalText = "";
 
     try {
       const res = await fetch(`${API_BASE}/chat/stream`, {
@@ -86,12 +141,11 @@ export default function ChatBot({ report }) {
                 copy[copy.length - 1] = { role: "assistant", content: acc };
                 return copy;
               });
-            } else if (line.startsWith("event: error")) {
-              acc += "\n\n(Sorry, something went wrong.)";
             }
           }
         }
       }
+      finalText = acc.replace(/\u2028/g, " ");
     } catch (e) {
       setMessages((cur) => {
         const copy = [...cur];
@@ -105,12 +159,71 @@ export default function ChatBot({ report }) {
       setStreaming(false);
       abortRef.current = null;
     }
+
+    if (voiceReply && finalText.trim()) {
+      playAudio(finalText);
+    }
   };
 
   const reset = () => {
     if (abortRef.current) abortRef.current.abort();
+    stopSpeaking();
     setMessages([{ role: "assistant", content: "Fresh start! What would you like to know about your report?" }]);
   };
+
+  // ---- Voice recording ----------------------------------------------------
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : "audio/webm";
+      const rec = new MediaRecorder(stream, { mimeType: mime });
+      chunksRef.current = [];
+      rec.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: mime });
+        chunksRef.current = [];
+        if (blob.size < 800) {
+          toast.error("Recording too short");
+          return;
+        }
+        setTranscribing(true);
+        try {
+          const form = new FormData();
+          form.append("file", blob, "voice.webm");
+          const { data } = await api.post("/voice/transcribe", form, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          const txt = (data.text || "").trim();
+          if (!txt) {
+            toast.error("Couldn't hear that — try again");
+          } else {
+            send(txt);
+          }
+        } catch (e) {
+          toast.error(formatApiError(e));
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      recorderRef.current = rec;
+      rec.start();
+      setRecording(true);
+    } catch (e) {
+      toast.error("Microphone access denied");
+    }
+  };
+
+  const stopRecording = () => {
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    }
+    setRecording(false);
+  };
+
+  const toggleMic = () => (recording ? stopRecording() : startRecording());
 
   return (
     <>
@@ -141,9 +254,20 @@ export default function ChatBot({ report }) {
                 </div>
               </div>
             </div>
-            <Button data-testid="chatbot-reset-btn" size="icon" variant="ghost" onClick={reset} aria-label="Reset chat">
-              <Trash2 className="w-4 h-4" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80" title="Read replies aloud">
+                {voiceReply ? <Volume2 className="w-3.5 h-3.5 text-cyan-600" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+                <Switch
+                  data-testid="chat-voice-toggle"
+                  checked={voiceReply}
+                  onCheckedChange={(v) => { setVoiceReply(v); if (!v) stopSpeaking(); }}
+                  className="scale-75"
+                />
+              </div>
+              <Button data-testid="chatbot-reset-btn" size="icon" variant="ghost" onClick={reset} aria-label="Reset chat">
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            </div>
           </SheetHeader>
 
           <div ref={scrollRef} data-testid="chatbot-messages" className="flex-1 overflow-y-auto p-4 space-y-3">
@@ -160,6 +284,17 @@ export default function ChatBot({ report }) {
                   {fmt(m.content) || (streaming && i === messages.length - 1 ? <span className="opacity-60">Thinking…</span> : null)}
                   {streaming && i === messages.length - 1 && m.role === "assistant" && (
                     <span className="blink-caret ml-0.5">▍</span>
+                  )}
+                  {!streaming && m.role === "assistant" && m.content && (
+                    <button
+                      onClick={() => (speaking ? stopSpeaking() : playAudio(m.content))}
+                      className="ml-2 inline-flex items-center gap-1 text-[10px] text-cyan-600 dark:text-cyan-400 hover:underline"
+                      data-testid={`chat-play-${i}`}
+                      aria-label="Read aloud"
+                    >
+                      {speaking ? <Square className="w-2.5 h-2.5" /> : <Volume2 className="w-2.5 h-2.5" />}
+                      {speaking ? "Stop" : "Read aloud"}
+                    </button>
                   )}
                 </div>
               </div>
@@ -187,10 +322,33 @@ export default function ChatBot({ report }) {
           </div>
 
           <div className="p-3 border-t border-slate-200 dark:border-slate-800">
+            {transcribing && (
+              <div className="text-xs text-cyan-600 dark:text-cyan-400 mb-2 flex items-center gap-1.5" data-testid="chat-transcribing">
+                <Loader2 className="w-3 h-3 animate-spin" /> Transcribing your voice…
+              </div>
+            )}
+            {recording && (
+              <div className="text-xs text-rose-600 dark:text-rose-400 mb-2 flex items-center gap-1.5" data-testid="chat-recording">
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping inline-block" />
+                Recording — click the mic again to send
+              </div>
+            )}
+
             <form
               onSubmit={(e) => { e.preventDefault(); send(); }}
               className="flex gap-2 items-end"
             >
+              <Button
+                data-testid="chat-mic-btn"
+                type="button"
+                size="icon"
+                onClick={toggleMic}
+                disabled={streaming || transcribing}
+                className={`h-9 w-9 ${recording ? "bg-rose-600 hover:bg-rose-700 text-white" : "bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-white"}`}
+                aria-label={recording ? "Stop recording" : "Record voice"}
+              >
+                {recording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </Button>
               <textarea
                 data-testid="chat-input"
                 value={input}
@@ -202,7 +360,7 @@ export default function ChatBot({ report }) {
                   }
                 }}
                 rows={1}
-                placeholder={report ? "Ask about the report or medical terms…" : "Load a report to ask about it, or ask general health questions…"}
+                placeholder={recording ? "Listening…" : (report ? "Ask about the report or tap the mic…" : "Ask a health question or tap the mic…")}
                 className="flex-1 resize-none rounded-lg border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/50 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 max-h-24"
               />
               <Button

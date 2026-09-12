@@ -4,8 +4,24 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { UploadCloud, FileText, Sparkles, Loader2, Users, Activity, HeartPulse, ClipboardCheck, Stethoscope } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { UploadCloud, FileText, Sparkles, Loader2, Users, Activity, HeartPulse, ClipboardCheck, Stethoscope, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+
+const EDITABLE_FIELDS = [
+  { key: "patient_id", label: "Patient ID", type: "text" },
+  { key: "age", label: "Age (yrs)", type: "number" },
+  { key: "glucose", label: "Glucose (mg/dL)", type: "number" },
+  { key: "blood_pressure", label: "BP (mmHg)", type: "number" },
+  { key: "bmi", label: "BMI", type: "number" },
+  { key: "cholesterol", label: "Cholesterol (mg/dL)", type: "number" },
+  { key: "insulin", label: "Insulin (μU/mL)", type: "number" },
+  { key: "heart_rate", label: "Heart rate (bpm)", type: "number" },
+];
 
 function levelBadge(level) {
   const cls =
@@ -40,7 +56,63 @@ function MetricCard({ icon: Icon, label, value, tone = "cyan", suffix }) {
 export default function PredictionsTab({ result, setResult }) {
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [editRow, setEditRow] = useState(null);      // row object to edit
+  const [editForm, setEditForm] = useState({});
+  const [editBusy, setEditBusy] = useState(false);
+  const [deleteRow, setDeleteRow] = useState(null);  // row object pending delete
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const inputRef = useRef(null);
+
+  const openEdit = (row) => {
+    setEditRow(row);
+    setEditForm({
+      patient_id: row.patient_id ?? "",
+      age: row.age ?? "",
+      glucose: row.glucose ?? "",
+      blood_pressure: row.blood_pressure ?? "",
+      bmi: row.bmi ?? "",
+      cholesterol: row.cholesterol ?? "",
+      insulin: row.insulin ?? "",
+      heart_rate: row.heart_rate ?? "",
+      smoke: (row.smoke ?? 0) > 0,
+    });
+  };
+
+  const saveEdit = async () => {
+    if (!editRow || !result?.id) return;
+    setEditBusy(true);
+    const payload = { smoke: editForm.smoke ? 1 : 0 };
+    for (const f of EDITABLE_FIELDS) {
+      const v = editForm[f.key];
+      if (v === "" || v == null) continue;
+      payload[f.key] = f.type === "number" ? Number(v) : v;
+    }
+    try {
+      const { data } = await api.patch(`/predict/${result.id}/rows/${encodeURIComponent(editRow.patient_id)}`, payload);
+      setResult(data);
+      toast.success(`Updated ${data.updated_row.patient_id} — D ${data.updated_row.diabetes_risk}% · C ${data.updated_row.cardio_risk}%`);
+      setEditRow(null);
+    } catch (e) {
+      toast.error(formatApiError(e));
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteRow || !result?.id) return;
+    setDeleteBusy(true);
+    try {
+      const { data } = await api.delete(`/predict/${result.id}/rows/${encodeURIComponent(deleteRow.patient_id)}`);
+      setResult(data);
+      toast.success(`Removed ${deleteRow.patient_id}`);
+      setDeleteRow(null);
+    } catch (e) {
+      toast.error(formatApiError(e));
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const handleFile = async (file) => {
     if (!file) return;
@@ -160,6 +232,7 @@ export default function PredictionsTab({ result, setResult }) {
                     <TableHead className="text-right">Cardio Risk</TableHead>
                     <TableHead className="text-right">Confidence</TableHead>
                     <TableHead>Level</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -179,6 +252,30 @@ export default function PredictionsTab({ result, setResult }) {
                           {levelBadge(r.cardio_level)}
                         </div>
                       </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex gap-1 justify-end">
+                          <Button
+                            data-testid={`row-edit-${r.patient_id}`}
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/10"
+                            onClick={() => openEdit(r)}
+                            aria-label={`Edit ${r.patient_id}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            data-testid={`row-delete-${r.patient_id}`}
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-rose-600 hover:bg-rose-500/10"
+                            onClick={() => setDeleteRow(r)}
+                            aria-label={`Delete ${r.patient_id}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -187,6 +284,78 @@ export default function PredictionsTab({ result, setResult }) {
           </Card>
         </>
       )}
+
+      {/* Edit dialog */}
+      <Dialog open={!!editRow} onOpenChange={(v) => !v && setEditRow(null)}>
+        <DialogContent className="max-w-lg" data-testid="edit-row-dialog">
+          <DialogHeader>
+            <DialogTitle>Edit patient {editRow?.patient_id}</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3 py-2">
+            {EDITABLE_FIELDS.map((f) => (
+              <div key={f.key}>
+                <Label htmlFor={`edit-${f.key}`} className="text-xs font-semibold">{f.label}</Label>
+                <Input
+                  id={`edit-${f.key}`}
+                  data-testid={`edit-${f.key}-input`}
+                  type={f.type}
+                  value={editForm[f.key] ?? ""}
+                  onChange={(e) => setEditForm((s) => ({ ...s, [f.key]: e.target.value }))}
+                  className="mt-1"
+                  step="any"
+                />
+              </div>
+            ))}
+            <div className="flex items-center gap-2 col-span-2 pt-2">
+              <Switch
+                id="edit-smoke"
+                data-testid="edit-smoke-switch"
+                checked={!!editForm.smoke}
+                onCheckedChange={(v) => setEditForm((s) => ({ ...s, smoke: v }))}
+              />
+              <Label htmlFor="edit-smoke" className="text-sm cursor-pointer">
+                {editForm.smoke ? "Smoker" : "Non-smoker"}
+              </Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditRow(null)} data-testid="edit-cancel-btn">Cancel</Button>
+            <Button
+              data-testid="edit-save-btn"
+              disabled={editBusy}
+              className="bg-cyan-700 hover:bg-cyan-800 text-white"
+              onClick={saveEdit}
+            >
+              {editBusy ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Sparkles className="w-4 h-4 mr-1.5" />}
+              Save &amp; re-score
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={!!deleteRow} onOpenChange={(v) => !v && setDeleteRow(null)}>
+        <AlertDialogContent data-testid="delete-row-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove patient {deleteRow?.patient_id}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will delete the row from your saved report and update all summary metrics. This action can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="delete-cancel-btn">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="delete-confirm-btn"
+              disabled={deleteBusy}
+              className="bg-rose-600 hover:bg-rose-700 text-white"
+              onClick={confirmDelete}
+            >
+              {deleteBusy ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Trash2 className="w-4 h-4 mr-1.5" />}
+              Delete row
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

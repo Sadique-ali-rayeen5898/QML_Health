@@ -26,6 +26,9 @@ from fastapi.responses import StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, EmailStr, Field
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from emergentintegrations.llm.openai import OpenAISpeechToText, OpenAITextToSpeech
+import re
+import tempfile
 
 # ---- Setup ----------------------------------------------------------------
 logging.basicConfig(level=logging.INFO)
@@ -586,6 +589,164 @@ async def sample_csv_info():
         "ranges": FEATURE_RANGES,
         "qubit_mapping": FEATURE_MAP,
     }
+
+# ---- Row edit / delete on a stored run ------------------------------------
+class RowEditIn(BaseModel):
+    patient_id: Optional[str] = None
+    age: Optional[float] = None
+    glucose: Optional[float] = None
+    blood_pressure: Optional[float] = None
+    bmi: Optional[float] = None
+    cholesterol: Optional[float] = None
+    insulin: Optional[float] = None
+    heart_rate: Optional[float] = None
+    smoke: Optional[float] = None
+
+async def _get_owned_run(run_id: str, user: dict):
+    try:
+        oid = ObjectId(run_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid run_id")
+    doc = await db.predictions.find_one({"_id": oid, "user_id": user["_id"]})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Run not found")
+    return oid, doc
+
+@api.patch("/predict/{run_id}/rows/{patient_id}")
+async def edit_row(run_id: str, patient_id: str, body: RowEditIn,
+                   user: dict = Depends(get_current_user)):
+    oid, doc = await _get_owned_run(run_id, user)
+    rows = doc.get("rows", [])
+    idx = next((i for i, r in enumerate(rows) if r.get("patient_id") == patient_id), -1)
+    if idx < 0:
+        raise HTTPException(status_code=404, detail="Row not found")
+
+    updates = body.model_dump(exclude_none=True)
+    new_pid = updates.pop("patient_id", None) or rows[idx]["patient_id"]
+
+    # Build the merged input for re-scoring
+    merged = {k: rows[idx].get(k) for k in FEATURE_RANGES.keys()}
+    merged.update({k: v for k, v in updates.items() if k in FEATURE_RANGES})
+
+    # Re-run VQC on the merged row
+    df = pd.DataFrame([merged])
+    result = _run_batch(df)
+    new_row = result["rows"][0]
+
+    # Enforce unique patient_id on rename
+    if new_pid != rows[idx]["patient_id"]:
+        taken = {r.get("patient_id") for i, r in enumerate(rows) if i != idx}
+        base = new_pid
+        n = 1
+        while new_pid in taken:
+            n += 1
+            new_pid = f"{base}-{n}"
+    new_row["patient_id"] = new_pid
+
+    rows[idx] = new_row
+    summary = _recompute_summary(rows)
+    await db.predictions.update_one({"_id": oid}, {"$set": {"rows": rows, "summary": summary}})
+    return {
+        "id": str(oid),
+        "filename": doc.get("filename"),
+        "created_at": doc.get("created_at"),
+        "summary": summary,
+        "rows": rows,
+        "columns": doc.get("columns", []),
+        "updated_row": new_row,
+    }
+
+@api.delete("/predict/{run_id}/rows/{patient_id}")
+async def delete_row(run_id: str, patient_id: str,
+                     user: dict = Depends(get_current_user)):
+    oid, doc = await _get_owned_run(run_id, user)
+    rows = doc.get("rows", [])
+    before = len(rows)
+    rows = [r for r in rows if r.get("patient_id") != patient_id]
+    if len(rows) == before:
+        raise HTTPException(status_code=404, detail="Row not found")
+    summary = _recompute_summary(rows)
+    await db.predictions.update_one({"_id": oid}, {"$set": {"rows": rows, "summary": summary}})
+    return {
+        "id": str(oid),
+        "filename": doc.get("filename"),
+        "created_at": doc.get("created_at"),
+        "summary": summary,
+        "rows": rows,
+        "columns": doc.get("columns", []),
+        "deleted_patient_id": patient_id,
+    }
+
+# ---- Voice mode (Whisper STT + OpenAI TTS via Emergent Universal Key) -----
+def _clean_for_tts(text: str) -> str:
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"`{1,3}[^`]*`{1,3}", "", text)
+    text = re.sub(r"[\*_#>~|`]", "", text)
+    text = re.sub(r"[\u2028\u2029]", " ", text)
+    # Emoji rough strip (BMP + supplementary planes)
+    text = re.sub(r"[\U0001F000-\U0001FFFF\U00002600-\U000027BF]", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+@api.post("/voice/transcribe")
+async def voice_transcribe(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty audio")
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Audio too large (>25MB)")
+    # Whisper needs a file-like object with a filename
+    suffix = ".webm"
+    fname = (file.filename or "").lower()
+    for ext in (".webm", ".mp3", ".wav", ".m4a", ".mp4", ".mpeg", ".mpga"):
+        if fname.endswith(ext):
+            suffix = ext
+            break
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            tmp.write(data)
+            tmp_path = tmp.name
+        stt = OpenAISpeechToText(api_key=EMERGENT_LLM_KEY)
+        with open(tmp_path, "rb") as f:
+            resp = await stt.transcribe(file=f, model="whisper-1", response_format="json")
+        text = getattr(resp, "text", None) or (resp.get("text") if isinstance(resp, dict) else "")
+        return {"text": text or ""}
+    except Exception as e:
+        logger.exception("transcribe failed")
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)[:180]}")
+    finally:
+        try:
+            os.unlink(tmp_path)  # type: ignore
+        except Exception:
+            pass
+
+class SpeakIn(BaseModel):
+    text: str
+    voice: Optional[str] = "coral"
+
+@api.post("/voice/speak")
+async def voice_speak(body: SpeakIn, user: dict = Depends(get_current_user)):
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+    text = _clean_for_tts(body.text or "")
+    if not text:
+        raise HTTPException(status_code=400, detail="Empty text")
+    if len(text) > 4000:
+        text = text[:4000]
+    try:
+        tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
+        audio = await tts.generate_speech(
+            text=text,
+            model="tts-1",
+            voice=body.voice or "coral",
+            response_format="mp3",
+        )
+        return Response(content=audio, media_type="audio/mpeg",
+                        headers={"Cache-Control": "no-store"})
+    except Exception as e:
+        logger.exception("tts failed")
+        raise HTTPException(status_code=500, detail=f"Speech generation failed: {str(e)[:180]}")
 
 # ---- Health Chatbot (Claude Sonnet 4.6 via Emergent Universal Key) --------
 EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")

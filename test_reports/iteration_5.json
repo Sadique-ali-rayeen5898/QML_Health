@@ -1,0 +1,38 @@
+{
+  "summary": "Tested new Row Edit/Delete + Voice Mode features end-to-end. Backend: 15/15 pytest cases pass in /app/backend/tests/test_row_edit_delete_voice.py — PATCH row (rescore + persist), PATCH rename collision auto-suffix, PATCH invalid run_id 400 / nonexistent patient 404 / no-auth 401; DELETE row (persist, decrement summary), DELETE 404/400/401; /api/voice/speak returns audio/mpeg >5KB, 400 on empty text, 401 unauth; /api/voice/transcribe 200 (empty text) on tiny wav, 400 on empty body, 401 unauth. Frontend (admin login → /app → sample-data → 25 rows): row-edit-P001 opens edit-row-dialog with all 8 inputs + edit-smoke-switch, changing glucose to 240 and toggling smoke ON saves via edit-save-btn — dialog closes, P001 row now shows glucose=240 and diabetes-risk re-scored 75.52% → 52.79%, cardio 57.11% → 47.82%. row-delete-P002 opens delete-row-dialog; Cancel keeps row; Confirm removes it, Patients-Scanned metric goes 25 → 24, 'Removed P002' toast. Chatbot: chatbot-open-btn opens panel with chat-voice-toggle (starts OFF) + chat-mic-btn + chat-play-<i> Read-aloud button on assistant replies. Clicking chat-play-0 fires POST /api/voice/speak (verified via network). Toggling chat-voice-toggle ON and sending new message fires auto-play POST (1 → 2 speak POSTs). Mic click shows chat-recording indicator (headless Chromium allowed MediaRecorder); second click stops + fires POST /api/voice/transcribe. Zero JS page errors throughout.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ChatBot input row", "issue": "Playwright bounding_box for [data-testid=chat-send-btn] reports x=2320 at viewport 1920 (36px off-screen right). Visual screenshot shows the button rendered inside the Sheet, so this is likely a Sheet slide-in transform reporting stale post-open coords — but if the Sheet uses translateX during open animation the button is briefly unclickable. Enter-key submission works as a workaround. Consider ensuring Sheet transform completes before allowing interaction, or make the input row shrink so send-btn always sits inside sheet width (~448px).", "selector": "[data-testid=chat-send-btn]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_row_edit_delete_voice.py",
+    "/app/test_reports/pytest/row_edit_delete_voice.xml"
+  ],
+  "action_items": [
+    "(Optional / LOW) Investigate chat-send-btn getting reported outside viewport by Playwright right after Sheet open — could indicate slide-in transform math off by ~one panel width. Enter-key still works, so functionality is not broken."
+  ],
+  "critical_code_review_comments": [
+    "server.py edit_row correctly merges partial updates onto existing row, re-runs VQC via _run_batch, and recomputes summary atomically — good.",
+    "Rename collision loop appends -2/-3/... suffix — matches manual-add behaviour, consistent.",
+    "delete_row uses list comprehension + 404 when count unchanged — clean.",
+    "voice_speak reads EMERGENT_LLM_KEY, strips markdown/emoji via _clean_for_tts, caps at 4000 chars, returns audio/mpeg + Cache-Control: no-store — solid.",
+    "voice_transcribe writes to NamedTemporaryFile and unlinks in finally — no leak; ext detection is thorough.",
+    "PredictionsTab.jsx edit dialog + delete AlertDialog wired correctly with data-testids as spec'd; state refresh via setResult(updated) means table + summary cards update without a full page reload — good.",
+    "ChatBot.jsx per-message play button, voice-toggle, and MediaRecorder mic flow use api client (respects REACT_APP_BACKEND_URL). Good."
+  ],
+  "updated_files": ["/app/backend/tests/test_row_edit_delete_voice.py"],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% (all specified flows verified; one minor Sheet layout quirk noted)"},
+  "test_credentials": "admin@quantumpulse.health / Admin123! — verified working",
+  "seed_data_creation": "Used /api/predict/sample per test (module-scoped, cleaned up via DELETE /api/history/{id} after tests).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend regression tests: /app/backend/tests/test_row_edit_delete_voice.py (pytest, 15). Row edit endpoint = PATCH /api/predict/{run_id}/rows/{patient_id}, delete = DELETE same. Rename collisions auto-suffix -2/-3. Voice speak returns audio/mpeg mp3 ~10-30KB for short strings; transcribe accepts multipart 'file' with .webm/.mp3/.wav/.m4a/.mp4/.mpeg/.mpga. Frontend testids: row-edit-<PID>, row-delete-<PID>, edit-row-dialog, edit-<field>-input (8 fields), edit-smoke-switch, edit-save-btn, edit-cancel-btn, delete-row-dialog, delete-confirm-btn, delete-cancel-btn, chat-voice-toggle, chat-mic-btn, chat-play-<i>, chat-recording. Chatbot Sheet is 448px right-slide; use Enter key to submit if send-btn scroll fails.",
+  "rca of the issue": "N/A — no functional bugs; only a low-priority Sheet layout observation."
+}
