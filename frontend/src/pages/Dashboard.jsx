@@ -3,6 +3,7 @@ import Header from "@/components/Header";
 import ChatBot from "@/components/ChatBot";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import PredictionsTab from "@/pages/tabs/PredictionsTab";
+import ManualEntrySection from "@/pages/tabs/ManualEntrySection";
 import PatientDetailSection from "@/pages/tabs/PatientDetailSection";
 import GraphsTab from "@/pages/tabs/GraphsTab";
 import QuantumCircuitTab from "@/pages/tabs/QuantumCircuitTab";
@@ -52,6 +53,7 @@ export default function Dashboard() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsContent value="predictions" className="fade-up" forceMount hidden={tab !== "predictions"}>
             <PredictionsTab result={result} setResult={setResultAndRefresh} />
+            <ManualEntrySection result={result} setResult={setResultAndRefresh} />
             <PatientDetailSection result={result} visible={tab === "predictions"} />
           </TabsContent>
           <TabsContent value="graphs" className="fade-up" forceMount hidden={tab !== "graphs"}>

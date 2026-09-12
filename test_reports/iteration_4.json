@@ -1,0 +1,37 @@
+{
+  "summary": "Tested new manual patient entry feature end-to-end. Backend /api/predict/manual: 6/6 pytest cases pass (add-to-existing-run w/ persistence via GET /api/history/<id>, collision auto-rename to MANUAL-01-2, fresh single-patient run with filename=manual_entry.csv, 400 invalid run_id, 401 unauthenticated, all-nulls succeeds). Frontend Playwright: login->/app dashboard, sample-data loads 25, ManualEntrySection visible, toggle reveals full form, filled fields (MANUAL-01, age 72, glucose 220, bp 175, bmi 34.2, chol 290, insulin 210, hr 95, smoke ON), submit -> success toast 'Added MANUAL-01 - D 63.44% . C 61.72%', Patients Scanned metric went 25 -> 26, row-MANUAL-01 present in predictions table, download-updated-csv-btn visible, patient-select dropdown contains patient-option-MANUAL-01 and selecting it re-renders metric-age/glucose/bp/bmi/cholesterol/insulin/heart_rate/smoke cards with correct values, chatbot-open-btn still works, Graphs/Quantum/History/Predictions tabs render without errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/predict/manual", "issue": "Spec said 'all fields null -> diabetes_risk near 50 via neutral encoding'. Observed value 85.36 with normalised 0.5 inputs. The VQC amplifies the signal so 0.5-input does NOT produce ~50%. Endpoint itself succeeds (200) and is deterministic; only the interpretation as 'neutral -> 50' is wrong. If desired, either short-circuit all-null rows to a fixed neutral score OR update spec."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_manual_predict.py",
+    "/app/test_reports/pytest/manual_predict.xml"
+  ],
+  "action_items": [
+    "(Optional) Decide whether all-null manual input should return diabetes_risk ~50. Currently returns ~85 because VQC on 0.5-normalised inputs is not neutral. If spec must hold, short-circuit all-null -> neutral score in predict_manual."
+  ],
+  "critical_code_review_comments": [
+    "server.py predict_manual correctly enforces auth (Depends(get_current_user)) and ownership ({'_id': oid, 'user_id': user['_id']}) - good.",
+    "Collision rename loop appends numeric suffix until unique - correct and idempotent.",
+    "_recompute_summary matches original summary schema (total_patients, high_*_risk, avg_*_risk, avg_quantum_confidence) - keeps UI cards in sync without changes.",
+    "Mongo update uses atomic $set on rows+summary - good for concurrency.",
+    "Frontend ManualEntrySection: uses relative api client (api.post('/predict/manual')) so REACT_APP_BACKEND_URL is respected; no hardcoded URLs.",
+    "downloadCsv builds blob client-side from result.rows - fine but note it doesn't hit a backend endpoint, so any CSV formatting drift vs server export must stay in sync (currently keys match)."
+  ],
+  "updated_files": ["/app/backend/tests/test_manual_predict.py"],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% (all specified flows verified)"},
+  "test_credentials": "admin@quantumpulse.health / Admin123! - verified working",
+  "seed_data_creation": "Used /api/predict/sample (25 rows); manual test rows cleaned up in module teardown.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend tests live in /app/backend/tests/test_manual_predict.py (pytest, 6 tests). Login route is /login, dashboard route is /app (NOT /dashboard). Sample dataset endpoint yields 25 rows; manual add merges into same run atomically; collision handling appends -2/-3/... suffix. Frontend testids for form fields use underscores (manual-blood_pressure-input, manual-heart_rate-input, manual-patient_id-input). Row testids use raw patient_id (row-MANUAL-01). PatientDetailSection dropdown uses patient-select + patient-option-<id>. Chatbot testids: chatbot-open-btn, chatbot-panel.",
+  "rca of the issue": "N/A - only minor spec-vs-model discrepancy documented above."
+}

@@ -449,6 +449,96 @@ async def quantum_simulate(body: QuantumSimIn):
         "entanglement_entropy": sim["entanglement_entropy"],
     }
 
+class ManualPatientIn(BaseModel):
+    run_id: Optional[str] = None
+    patient_id: Optional[str] = None
+    age: Optional[float] = None
+    glucose: Optional[float] = None
+    blood_pressure: Optional[float] = None
+    bmi: Optional[float] = None
+    cholesterol: Optional[float] = None
+    insulin: Optional[float] = None
+    heart_rate: Optional[float] = None
+    smoke: Optional[float] = None
+
+def _recompute_summary(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    diab = [r["diabetes_risk"] for r in rows]
+    cardio = [r["cardio_risk"] for r in rows]
+    return {
+        "total_patients": len(rows),
+        "high_diabetes_risk": sum(1 for x in diab if x >= 70),
+        "high_cardio_risk": sum(1 for x in cardio if x >= 70),
+        "avg_diabetes_risk": round(float(np.mean(diab)) if diab else 0.0, 2),
+        "avg_cardio_risk": round(float(np.mean(cardio)) if cardio else 0.0, 2),
+        "avg_quantum_confidence": round(
+            float(np.mean([r["quantum_confidence"] for r in rows])) if rows else 0.0, 2
+        ),
+    }
+
+@api.post("/predict/manual")
+async def predict_manual(body: ManualPatientIn, user: dict = Depends(get_current_user)):
+    row_data = body.model_dump()
+    row_data.pop("run_id", None)
+    pid_hint = row_data.pop("patient_id", None) or None
+
+    df = pd.DataFrame([row_data])
+    result = _run_batch(df)
+    new_row = result["rows"][0]
+
+    # Attach a real patient id
+    if body.run_id:
+        try:
+            oid = ObjectId(body.run_id)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid run_id")
+        existing = await db.predictions.find_one({"_id": oid, "user_id": user["_id"]})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Run not found")
+        rows = existing.get("rows", [])
+        # Ensure unique patient_id
+        pid = pid_hint or f"P{len(rows)+1:04d}"
+        taken = {r.get("patient_id") for r in rows}
+        base = pid
+        n = 1
+        while pid in taken:
+            n += 1
+            pid = f"{base}-{n}"
+        new_row["patient_id"] = pid
+        rows.append(new_row)
+        summary = _recompute_summary(rows)
+        await db.predictions.update_one(
+            {"_id": oid},
+            {"$set": {"rows": rows, "summary": summary}},
+        )
+        return {
+            "id": str(oid),
+            "filename": existing.get("filename"),
+            "created_at": existing.get("created_at"),
+            "summary": summary,
+            "rows": rows,
+            "columns": existing.get("columns", []),
+            "added_row": new_row,
+        }
+
+    # No run_id — create a fresh single-patient run
+    pid = pid_hint or "P0001"
+    new_row["patient_id"] = pid
+    summary = _recompute_summary([new_row])
+    record = {
+        "user_id": user["_id"],
+        "filename": "manual_entry.csv",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "summary": summary,
+        "rows": [new_row],
+        "columns": result["columns"],
+    }
+    ins = await db.predictions.insert_one(record)
+    record["id"] = str(ins.inserted_id)
+    record.pop("_id", None)
+    record.pop("user_id", None)
+    record["added_row"] = new_row
+    return record
+
 @api.get("/history")
 async def history(user: dict = Depends(get_current_user)):
     cursor = db.predictions.find({"user_id": user["_id"]}).sort("created_at", -1).limit(50)
